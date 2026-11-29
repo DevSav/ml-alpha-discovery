@@ -10,22 +10,22 @@ The configured periods are training through 2018, validation from 2019 through 2
 
 ### Setup
 
-Python 3.9 or newer is required. From the repository root, install the project and its dependencies:
+Python 3.9 or newer is required. From the repository root, install the required libraries:
 
 ```powershell
-python -m pip install -e .
+python -m pip install -r requirements.txt
 ```
 
 ### Download and build the panel
 
 ```powershell
-python -m pipeline --config configs/data.yaml
+python src/pipeline.py --config configs/data.yaml
 ```
 
 To rebuild features from the saved raw prices without downloading again:
 
 ```powershell
-python -m pipeline --config configs/data.yaml --reuse-raw
+python src/pipeline.py --config configs/data.yaml --reuse-raw
 ```
 
 Raw and processed data are stored under `data/` and ignored by Git. Yahoo Finance is intended for prototyping; availability, adjustments, and historical coverage should be checked before drawing research conclusions. Fundamental or macroeconomic features are not yet included.
