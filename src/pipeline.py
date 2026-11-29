@@ -10,9 +10,11 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from ml_alpha_discovery.data.dataset import chronological_splits
-from ml_alpha_discovery.data.market_data import download_prices, validate_prices
-from ml_alpha_discovery.features.technical import build_features
+# These modules live directly in src and are installed as simple top-level
+# modules by pyproject.toml.
+from dataset import chronological_splits
+from market_data import download_prices, validate_prices
+from technical import build_features
 
 
 def run(config_path: str, download: bool = True) -> None:

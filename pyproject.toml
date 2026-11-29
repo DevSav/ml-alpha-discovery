@@ -18,8 +18,10 @@ dependencies = [
     "yfinance>=0.2.40,<1",
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+# Keep this small project flat: each Python file in src is installed as a module.
+package-dir = {"" = "src"}
+py-modules = ["dataset", "market_data", "pipeline", "technical"]
 
 [tool.ruff]
 line-length = 100

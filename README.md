@@ -22,13 +22,13 @@ python -m pip install -e .
 ### Download and build the panel
 
 ```powershell
-python -m ml_alpha_discovery.data.pipeline --config configs/data.yaml
+python -m pipeline --config configs/data.yaml
 ```
 
 To rebuild features from the saved raw prices without downloading again:
 
 ```powershell
-python -m ml_alpha_discovery.data.pipeline --config configs/data.yaml --reuse-raw
+python -m pipeline --config configs/data.yaml --reuse-raw
 ```
 
 Raw and processed data are stored under `data/` and ignored by Git. Yahoo Finance is intended for prototyping; availability, adjustments, and historical coverage should be checked before drawing research conclusions. Fundamental or macroeconomic features are not yet included.
