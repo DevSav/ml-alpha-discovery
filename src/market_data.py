@@ -6,6 +6,7 @@ way, a future data source can produce the same simple long-form table.
 
 from typing import Iterable
 
+import numpy as np
 import pandas as pd
 
 
@@ -96,8 +97,34 @@ def validate_prices(prices: pd.DataFrame) -> pd.DataFrame:
         raise ValueError("Price data contains missing dates or symbols")
     if result.duplicated(["date", "symbol"]).any():
         raise ValueError("Price data contains duplicate date/symbol rows")
-    if result["close"].isna().any() or (result["close"] <= 0).any():
-        raise ValueError("Close prices must be present and positive")
+    # Every OHLCV field is required. A missing open, high, or low can hide a bad
+    # bar even when the close happens to be present.
+    if result[PRICE_COLUMNS].isna().any().any():
+        missing_counts = result[PRICE_COLUMNS].isna().sum()
+        bad_columns = missing_counts[missing_counts > 0].index.tolist()
+        raise ValueError("Price data contains missing values in: " + ", ".join(bad_columns))
+
+    # Reject infinite values and non-positive prices before using them in returns.
+    price_fields = ["open", "high", "low", "close"]
+    if not np.isfinite(result[PRICE_COLUMNS].to_numpy()).all():
+        raise ValueError("Price data contains infinite values")
+    if (result[price_fields] <= 0).any().any():
+        raise ValueError("OHLC prices must be positive")
+
+    # Basic bar consistency check. A tiny tolerance allows floating-point
+    # rounding from adjusted prices, which was observed in the downloaded bars.
+    tolerance = 1e-6
+    if (result["high"] + tolerance < result["low"]).any():
+        raise ValueError("High price is below low price")
+    outside_bar = (
+        (result["open"] < result["low"] - tolerance)
+        | (result["open"] > result["high"] + tolerance)
+        | (result["close"] < result["low"] - tolerance)
+        | (result["close"] > result["high"] + tolerance)
+    )
+    if outside_bar.any():
+        raise ValueError("Open or close price falls outside the day's low/high range")
+
     if result["volume"].isna().any() or (result["volume"] < 0).any():
         raise ValueError("Volume must be present and non-negative")
 

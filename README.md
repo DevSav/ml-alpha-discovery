@@ -30,6 +30,11 @@ python src/pipeline.py --config configs/data.yaml --reuse-raw
 
 Raw and processed data are stored under `data/` and ignored by Git. Yahoo Finance is intended for prototyping; availability, adjustments, and historical coverage should be checked before drawing research conclusions. Fundamental or macroeconomic features are not yet included.
 
+### Week 1 review
+
+- Open [`notebooks/01_exploratory_analysis.ipynb`](notebooks/01_exploratory_analysis.ipynb) in a notebook-capable editor to inspect the saved prices and plots.
+- Read [`reports/week1_data_quality.md`](reports/week1_data_quality.md) for the completed coverage and quality review.
+
 ## Current scope
 
 - Daily adjusted price and volume ingestion for the proposal's prototype universe.
