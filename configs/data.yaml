@@ -1,0 +1,51 @@
+# Small technical-development universe from the project proposal.
+# It is not survivorship-bias-free and is not appropriate for final conclusions.
+universe:
+  - AAPL
+  - MSFT
+  - AMZN
+  - GOOGL
+  - NVDA
+  - META
+  - JPM
+  - BAC
+  - XOM
+  - CVX
+  - JNJ
+  - WMT
+  - PG
+  - KO
+  - PEP
+  - AMD
+  - INTC
+  - IBM
+  - CAT
+  - GS
+
+# Yahoo Finance's request end date is exclusive; the downloader adjusts for this
+# so this configured end date is included in the saved bars.
+date_range:
+  start: "2010-01-01"
+  end: "2025-12-31"
+
+# The target is close-to-close over this many observed trading sessions.
+target:
+  horizon_days: 20
+
+# Paths are relative to the repository root. Generated market data is gitignored.
+paths:
+  raw_prices: "data/raw/prices.parquet"
+  processed_dataset: "data/processed/equity_panel.parquet"
+
+# Date ranges use the prediction/signal date. Labels extending past each split
+# end are purged by the dataset preparation code.
+splits:
+  train:
+    start: "2010-01-01"
+    end: "2018-12-31"
+  validation:
+    start: "2019-01-01"
+    end: "2021-12-31"
+  test:
+    start: "2022-01-01"
+    end: "2025-12-31"

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+# Keep the installable package lightweight; model libraries can be added later
+# when the baseline and Transformer milestones are implemented.
+name = "ml-alpha-discovery"
+version = "0.1.0"
+description = "Research pipeline for regime-aware cross-sectional equity alpha discovery"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.24,<3",
+    "pandas>=2.0,<3",
+    "pyarrow>=12,<20",
+    "PyYAML>=6,<7",
+    "yfinance>=0.2.40,<1",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
