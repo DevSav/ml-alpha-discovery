@@ -10,12 +10,9 @@ The configured periods are training through 2018, validation from 2019 through 2
 
 ### Setup
 
-Python 3.9 or newer is required. From the repository root:
+Python 3.9 or newer is required. From the repository root, install the project and its dependencies:
 
 ```powershell
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
 python -m pip install -e .
 ```
 
