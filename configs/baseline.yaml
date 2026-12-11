@@ -1,0 +1,15 @@
+# Simple Week 3 baseline settings. The test period is deliberately not included.
+data_config: "configs/data.yaml"
+panel_path: "data/processed/equity_panel.parquet"
+validation_report: "reports/week3_baseline_validation.md"
+metrics_path: "results/week3_validation_metrics.csv"
+
+models:
+  ridge:
+    alpha: 1.0
+  lightgbm:
+    n_estimators: 250
+    learning_rate: 0.05
+    num_leaves: 15
+    min_child_samples: 100
+    random_state: 7

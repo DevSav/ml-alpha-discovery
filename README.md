@@ -42,6 +42,17 @@ Raw and processed data are stored under `data/` and ignored by Git. Yahoo Financ
 - [`notebooks/02_feature_engineering.ipynb`](notebooks/02_feature_engineering.ipynb) reviews features, normalization, targets, and split sizes.
 - Run the leakage-prevention checks with `python -m pytest` from the repository root.
 
+## Week 3: Baseline models
+
+- Run `python src/baseline.py --config configs/baseline.yaml` to compare 20-day momentum, Ridge, and LightGBM on the validation period.
+- The script uses normalized features and trains only on the configured training period. It does not score the 2022–2025 test period.
+- Results are written to `reports/week3_baseline_validation.md` and `results/week3_validation_metrics.csv`.
+- Until a historical membership and delisted-stock dataset is available, these 20-stock results are engineering smoke checks only.
+
+## Expanding the research universe
+
+The current Yahoo Finance list is a fixed prototype and has survivorship bias. Before formal model comparisons, use historical S&P 500 membership together with active and delisted prices. Sharadar documents both tables, including permanent identifiers and membership change dates, but the history requires a paid subscription: [stock prices](https://sharadar.com/docs/stocks) and [S&P 500 constituents](https://sharadar.com/docs/sp500). This workspace has no Sharadar key or downloaded dataset, so the broader universe and formal model comparison remain pending data access.
+
 ## Current scope
 
 - Daily adjusted price and volume ingestion for the proposal's prototype universe.
