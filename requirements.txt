@@ -6,3 +6,4 @@ matplotlib>=3.5
 pyarrow>=12
 PyYAML>=6
 yfinance>=0.2.40
+pytest>=7,<9

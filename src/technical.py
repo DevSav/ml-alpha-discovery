@@ -9,6 +9,33 @@ import numpy as np
 import pandas as pd
 
 
+# These are the raw model inputs built by this module. The normalization stage
+# uses this explicit list so prices, labels, and metadata are not standardized.
+FEATURE_COLUMNS = [
+    "return_5d",
+    "return_10d",
+    "return_20d",
+    "return_60d",
+    "return_120d",
+    "return_252d",
+    "realized_volatility_20d",
+    "realized_volatility_60d",
+    "downside_volatility_20d",
+    "drawdown_20d",
+    "average_volume_20d",
+    "relative_volume_20d",
+    "dollar_volume",
+    "average_dollar_volume_20d",
+    "volume_volatility_20d",
+    "rsi_14d",
+    "macd_normalized",
+    "moving_average_ratio_20d",
+    "moving_average_ratio_50d",
+    "moving_average_ratio_200d",
+    "bollinger_position_20d",
+]
+
+
 def build_features(prices: pd.DataFrame, horizon_days: int = 20) -> pd.DataFrame:
     """Return one feature row per stock and trading date.
 

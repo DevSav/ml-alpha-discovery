@@ -10,11 +10,12 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-# These modules live directly in src and are installed as simple top-level
-# modules by pyproject.toml.
+# Running this file directly adds src/ to Python's import path, so these simple
+# sibling modules can be imported without installing the repository as a package.
 from dataset import chronological_splits
 from market_data import download_prices, validate_prices
-from technical import build_features
+from normalization import add_cross_sectional_zscores
+from technical import FEATURE_COLUMNS, build_features
 
 
 def run(config_path: str, download: bool = True) -> None:
@@ -44,6 +45,8 @@ def run(config_path: str, download: bool = True) -> None:
     # Keep the target horizon in one configuration value for both labels and splits.
     horizon = int(config["target"]["horizon_days"])
     panel = build_features(prices, horizon_days=horizon)
+    # Normalize each signal date across the stocks available in that date's panel.
+    panel = add_cross_sectional_zscores(panel, FEATURE_COLUMNS)
     # Save the complete panel; split-specific filtering happens afterward.
     panel.to_parquet(processed_path, index=False)
 
