@@ -1,0 +1,29 @@
+{
+  "checks": {
+    "duplicate_prices": 0,
+    "duplicate_panel": 0,
+    "invalid_prices": 0,
+    "missing_volume": 0,
+    "zero_volume": 68,
+    "panel_rows_missing_raw_price": 0,
+    "label_end_mismatch": 0,
+    "label_value_mismatch": 0,
+    "outside_membership": 0,
+    "sampled_prefix_rows": 360,
+    "sampled_feature_prefix_mismatch": 0,
+    "sampled_normalization_mismatch": 0,
+    "gaps_over_one_session": 1003,
+    "large_moves_over_25pct": 1329
+  },
+  "sha256": {
+    "sp500_membership_intervals.parquet": "e079447942cd244ae04d54652c4ace2b3e60a0ae7e65745e95551921ade6d737",
+    "sp500_prices.parquet": "5a0c1ac10fe716672230d2693f46b686ab1e74a2676eec2868dcbf51618ef877"
+  },
+  "unresolved": [
+    "Independent exchange calendar",
+    "Permanent issuer identities and ticker recycling",
+    "Delisting recovery values and corporate-action verification",
+    "Historical macro release vintages; prior-date lag is an assumption",
+    "Source OHLC and halt flags absent from normalized raw file"
+  ]
+}

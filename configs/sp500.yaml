@@ -1,0 +1,37 @@
+# Expanded historical S&P 500 universe from a pinned public data snapshot.
+# This uses point-in-time membership and is distinct from the 20-stock prototype.
+source:
+  prices_url: "https://github.com/Johnbrick123/sp500-data/releases/download/snapshot-2026-12/prices.parquet"
+  membership_url: "https://github.com/Johnbrick123/sp500-data/releases/download/snapshot-2026-12/membership_intervals.parquet"
+  recycled_tickers_url: "https://github.com/Johnbrick123/sp500-data/releases/download/snapshot-2026-12/recycled_tickers.csv"
+  snapshot: "2026-12-01"
+
+# These are signal dates. Prices before the first signal date provide feature
+# lookback history; prices after the final signal date complete forward labels.
+date_range:
+  start: "2010-01-01"
+  end: "2025-12-31"
+  lookback_buffer_days: 400
+  label_buffer_days: 60
+
+# The target is a close-to-close return over this many observed price rows.
+target:
+  horizon_days: 20
+
+# Paths are relative to the repository root. Generated files are gitignored.
+paths:
+  raw_prices: "data/raw/sp500_prices.parquet"
+  membership: "data/raw/sp500_membership_intervals.parquet"
+  processed_dataset: "data/processed/sp500_equity_panel.parquet"
+
+# Signal-date ranges. Target windows crossing a split boundary are purged.
+splits:
+  train:
+    start: "2010-01-01"
+    end: "2018-12-31"
+  validation:
+    start: "2019-01-01"
+    end: "2021-12-31"
+  test:
+    start: "2022-01-01"
+    end: "2025-12-31"

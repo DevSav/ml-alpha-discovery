@@ -1,12 +1,46 @@
 __pycache__/
 *.py[cod]
+# Local credentials, environments and editor settings.
 .env
+.env.*
+!.env.example
+.venv/
+venv/
+.vscode/
+.idea/
+.codex/
+.agents/
+.aws/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
-data/raw/*
-data/processed/*
-!data/raw/.gitkeep
-!data/processed/.gitkeep
-results/*
-!results/.gitkeep
+# Source datasets, downloaded audits, predictions and trained weights stay local.
+# Compact report/data summaries are intentionally public research evidence.
+/data/*
+!/data/raw/
+!/data/processed/
+/data/raw/*
+/data/processed/*
+!/data/raw/.gitkeep
+!/data/processed/.gitkeep
+/results/*
+!/results/.gitkeep
+*.pt
+*.pth
+*.ckpt
+
+# LaTeX build intermediates; paper source, tables and figures remain tracked.
+report/*.aux
+report/*.log
+report/*.out
+report/*.toc
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+report/*.bbl
+report/*.blg
+report/main.pdf
+report.zip

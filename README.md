@@ -1,65 +1,110 @@
-# Regime-Aware Cross-Asset Transformers for Multi-Factor Alpha Discovery
+# Regime-aware equity return research
 
-Research code for the project described in [Project_Proposal.md](Project_Proposal.md). The initial milestone builds a reproducible daily price and technical-feature panel. The research universe is currently a 20-stock prototype and is not suitable for claims about historical investable performance because it has survivorship bias.
+This project compares conventional and regime-conditioned Transformers for ranking
+historical S&P 500 members by future returns. It includes matched Ridge, LightGBM
+and momentum baselines, three seeds, component ablations, annual retraining, and
+portfolio simulations with costs and documented halt handling.
 
-## Initial data pipeline
+**Finding:** regime conditioning produced mixed predictive evidence. At the central
+cost assumptions, both long-short ensembles lost money. This is an exploratory
+research result, not a validated trading strategy.
 
-The pipeline downloads adjusted daily OHLCV bars from Yahoo Finance, validates the requested universe, builds point-in-time technical features and a 20-trading-day forward-return target, adds same-date cross-sectional z-scores, and writes raw and processed Parquet files. It also reports chronological split sizes and purges observations whose forward-return windows cross the end of their split.
+## Read the completed project
 
-The configured periods are training through 2018, validation from 2019 through 2021, and testing from 2022 through 2025. These date ranges are research defaults and should be revisited before final experiments. The final test period should remain unused until feature and model choices are fixed.
+- [IEEE LaTeX report](report/main.tex): methods, results, figures, references and limitations.
+- [Report instructions](report/README.md): open in Overleaf or compile locally.
+- [Research notebook](notebooks/research_walkthrough.ipynb): one explanatory walkthrough
+  that reads saved results, with no automatic training.
 
-### Setup
+If your experiments have finished, **you do not need to train again**. Refresh the
+paper's tables and graphs only when results change:
 
-Python 3.9 or newer is required. From the repository root, install the required libraries:
+```powershell
+python scripts/build_report_assets.py
+```
+
+Then run the notebook cells to display them. The checked-in `report/data`, `tables`
+and `figures` also make the paper readable without downloading the large dataset.
+The asset script requires the full local evaluation outputs.
+
+## Reproduce the research
+
+Run commands from this repository's root. Each step writes its named outputs;
+training again replaces checkpoints. Existing completed runs can be left in place.
+
+### Step 1: Install dependencies
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-### Download and build the panel
+No package installation with `pip install -e` is needed. Open the notebook in your
+existing Jupyter-compatible editor.
+
+### Step 2: Prepare the historical data and market conditions
 
 ```powershell
-python src/pipeline.py --config configs/data.yaml
+python src/sp500_pipeline.py --config configs/sp500.yaml
+python src/build_regimes.py --config configs/regimes.yaml
 ```
 
-To rebuild features from the saved raw prices without downloading again:
+Skip these when the prepared data exists. The [data guide](docs/sp500-data.md)
+describes the pinned community source and its limitations. If the FRED download
+fails, save the [Treasury-yield CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd=2008-01-01&coed=2025-12-31)
+as `data/raw/fred_dgs10.csv`, then rerun the second command.
+
+### Step 3: Train the final models
 
 ```powershell
-python src/pipeline.py --config configs/data.yaml --reuse-raw
+python src/final_model.py
 ```
 
-Raw and processed data are stored under `data/` and ignored by Git. Yahoo Finance is intended for prototyping; availability, adjustments, and historical coverage should be checked before drawing research conclusions. Fundamental or macroeconomic features are not yet included.
+This trains control and regime models using three seeds, with validation early
+stopping. Settings are in `configs/final.yaml`. PyTorch uses CUDA when available
+and CPU otherwise. Training may take a long time.
 
-### Week 1 review
+### Step 4: Evaluate and run robustness experiments
 
-- Open [`notebooks/01_exploratory_analysis.ipynb`](notebooks/01_exploratory_analysis.ipynb) in a notebook-capable editor to inspect the saved prices and plots.
-- Read [`reports/week1_data_quality.md`](reports/week1_data_quality.md) for the completed coverage and quality review.
+```powershell
+python src/research_workflow.py --extended
+```
 
-## Week 2: Feature engineering
+This scores the saved checkpoints, fits matched baselines, audits the data,
+compares predictions, simulates portfolios, and trains ablations and annual folds.
+The 2022–2025 evaluation period has already been inspected; these comparisons
+are retrospective. See the [evaluation guide](docs/research-evaluation.md).
 
-- The pipeline builds momentum, volatility, liquidity, and technical inputs, then adds a cross-sectional z-score for each input using only stocks on the same signal date.
-- The forward target is the close-to-close return over the next 20 observed sessions. `target_end` records when that label ends; split preparation removes labels that cross a split boundary.
-- [`notebooks/02_feature_engineering.ipynb`](notebooks/02_feature_engineering.ipynb) reviews features, normalization, targets, and split sizes.
-- Run the leakage-prevention checks with `python -m pytest` from the repository root.
+Use the base command without `--extended` to omit the extra training. Use
+`--extended-only` to start at ablations after the base workflow has finished;
+it starts those experiments again rather than resuming individual epochs.
 
-## Week 3: Baseline models
+### Step 5: Review portfolios and prepare the report
 
-- Run `python src/baseline.py --config configs/baseline.yaml` to compare 20-day momentum, Ridge, and LightGBM on the validation period.
-- The script uses normalized features and trains only on the configured training period. It does not score the 2022–2025 test period.
-- Results are written to `reports/week3_baseline_validation.md` and `results/week3_validation_metrics.csv`.
-- Until a historical membership and delisted-stock dataset is available, these 20-stock results are engineering smoke checks only.
+To rebuild only portfolios from saved predictions:
 
-## Expanding the research universe
+```powershell
+python src/research_workflow.py --portfolio-only
+python scripts/build_report_assets.py
+```
 
-The current Yahoo Finance list is a fixed prototype and has survivorship bias. Before formal model comparisons, use historical S&P 500 membership together with active and delisted prices. Sharadar documents both tables, including permanent identifiers and membership change dates, but the history requires a paid subscription: [stock prices](https://sharadar.com/docs/stocks) and [S&P 500 constituents](https://sharadar.com/docs/sp500). This workspace has no Sharadar key or downloaded dataset, so the broader universe and formal model comparison remain pending data access.
+Inspect `results/evaluation/portfolio_status.csv` and `backtest_failures.json`.
+Read the [security event review](docs/security-events.md) before interpreting
+wealth curves. The report uses daily execution simulations, not the older
+label-based cohort diagnostics that remain among local saved outputs.
 
-## Current scope
+## Repository layout
 
-- Daily adjusted price and volume ingestion for the proposal's prototype universe.
-- Momentum, volatility, liquidity, and technical features using data through each signal date, plus per-date cross-sectional z-scores.
-- Forward 20-session close-to-close return target and split-boundary purging.
-- No model training, regime labelling, portfolio simulation, or transaction-cost model yet.
+| Folder | Purpose |
+| --- | --- |
+| `src/` | Data, features, sequences, final model, comparisons and evaluation |
+| `configs/` | Data splits, market descriptors, final training and event dates |
+| `notebooks/` | One readable walkthrough |
+| `report/` | IEEE paper, generated tables, figures and portable result summaries |
+| `docs/` | Data, evaluation and event assumptions |
+| `scripts/` | Paper assets and optional Yahoo consistency audit |
+| `tests/` | Existing feature/alignment checks; not run during this cleanup |
+| `data/`, `results/` | Preserved local datasets, predictions and checkpoints; large files excluded from Git |
 
-## Code style
-
-Keep implementations direct and easy to trace. Prefer a few clear steps over compact pandas expressions or general-purpose abstractions. Add comments and docstrings to explain each processing stage, especially date alignment, target construction, and any choice that affects research validity. Comments should explain why a step exists, not merely repeat the line of code.
+The retired 20-stock pipeline and preliminary model scripts/configs/guides have
+been removed. Their local outputs were preserved as historical evidence. The
+shared sequence builder is now `src/sequences.py`; its implementation is unchanged.

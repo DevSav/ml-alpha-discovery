@@ -1,0 +1,9 @@
+# Use all eligible training dates. Validation selects epochs; test stays separate.
+sequence_length: 20
+epochs: 30
+patience: 5
+learning_rate: 0.0003
+ranking_weight: 0.01
+seeds: [17, 23, 41]
+# Diagnostic assumption: cost per complete 20-session long/short cohort.
+round_trip_cost_bps: 20

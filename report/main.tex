@@ -1,0 +1,192 @@
+\documentclass[conference]{IEEEtran}
+% IEEE conference layout follows the supplied template. No funding was supplied.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{url}
+\graphicspath{{figures/}}
+
+\begin{document}
+\title{Regime-Aware Cross-Asset Transformers for Multi-Factor Alpha Discovery}
+% Author, affiliation and email intentionally left empty at the author's request.
+\author{\IEEEauthorblockN{}\IEEEauthorblockA{}}
+\maketitle
+
+\begin{abstract}
+This project investigates whether explicit market conditions improve equity return rankings produced by a Transformer. A temporal encoder summarizes each stock's recent technical features, a market-state gate conditions its representation, and a cross-asset encoder exchanges information across stocks. We compare this model with a parameter-matched control, linear and tree baselines, and component ablations using a public historical constituent dataset. Evaluation includes three random seeds, annual retraining, paired block-bootstrap intervals, and delayed-execution portfolio simulations. Across the original evaluation period, the regime ensemble improves mean rank correlation by 0.0063, but its confidence interval includes zero. With assumed execution and borrowing costs, cumulative long-short returns are negative for both ensembles: minus 7.72 percent for the regime model and minus 11.60 percent for the control. Regime conditioning therefore shows mixed predictive evidence without demonstrating reliable economic alpha. Historical data limitations, retrospective analysis, and simplified execution assumptions restrict the interpretation.
+\end{abstract}
+
+\begin{IEEEkeywords}
+equity return prediction, Transformer, market regimes, ranking loss, backtesting
+\end{IEEEkeywords}
+
+\section{Introduction}
+Financial predictors may behave differently during volatile markets, declining trends, changing interest rates, or periods of strong co-movement. A model trained across these environments can learn an average relationship that does not transfer reliably to later dates. We ask: can explicit market-state conditioning and a ranking objective improve the robustness and economic performance of equity predictions?
+
+The project implements a controlled comparison rather than assuming that a larger architecture creates alpha. Its contribution is a documented empirical evaluation combining temporal and cross-asset attention, four interpretable market descriptors, matched prediction samples, and event-aware portfolio accounting. The title's ``multi-factor'' refers to multiple technical predictors; this study neither estimates a formal asset-pricing factor model nor establishes risk-adjusted abnormal returns.
+
+\section{Related Work and Scope}
+Gu, Kelly, and Xiu compare machine-learning approaches to empirical asset pricing and emphasize nonlinear interactions among predictors~\cite{gkx}. Their study motivates the inclusion of simple regression and boosted-tree controls. Our technical-feature dataset and daily signal construction differ from their empirical design, so this is not a replication.
+
+MASTER uses market information for feature selection and models stock relationships through intra-stock and inter-stock information aggregation~\cite{master}. Thus, market-conditioned stock forecasting is established prior work. Our implementation is a simpler sequential temporal-then-cross-sectional encoder, not a reproduction of MASTER's cross-time correlation mechanism. It applies a market gate to hidden representations rather than directly selecting raw input features. No claim of architectural novelty or improved performance over MASTER is made; MASTER itself was not trained in these experiments.
+
+\section{Data and Time Alignment}
+\subsection{Universe and Predictors}
+The main experiments use the public \texttt{Johnbrick123/sp500-data} release \texttt{snapshot-2026-12}, dated December 1, 2026~\cite{data}. The local raw extract contains 2,865,496 price observations across 785 symbols. Membership-filtered signal rows cover 2010--2025, producing a panel of 2,009,279 rows before sequence eligibility and label filtering. Historical membership intervals are applied as start-inclusive and end-exclusive. The source's known recycled symbols are excluded during ingestion, but permanent security identity remains incompletely verified.
+
+Source-adjusted closing prices serve as total-return proxies. Twenty-one predictors cover returns over 5, 10, 20, 60, 120 and 252 observations; realized and downside volatility; drawdown; volume and adjusted-price-times-volume measures; relative strength; moving-average convergence/divergence; moving-average ratios; and Bollinger position. These are technical variables, without company fundamentals or sector controls. Adjusted price times volume is a proxy, not historical traded dollar volume. Each predictor is standardized across eligible members on its signal date using the population standard deviation. Constant cross-sections map to zero; missing values are not imputed into valid sequences.
+
+\subsection{Targets and Splits}
+For adjusted close $P_{i,t}$, the target is
+\begin{equation}
+y_{i,t}=\frac{P_{i,t^{+20}}}{P_{i,t}}-1,
+\label{eq:target}
+\end{equation}
+where $t^{+20}$ is the twentieth subsequent \emph{observed price row} for security $i$. Missing sessions can make this differ from twenty market sessions. Features use information through the signal close. Price buffers of 400 calendar days before the signal period and 60 after it support rolling features and targets.
+
+The original training, validation and evaluation ranges are 2010--2018, 2019--2021 and 2022--2025. Labels whose end date exceeds their split boundary are removed. A neural example requires twenty consecutive market-date feature rows within membership, all finite; a cross-section requires at least ten stocks. Historical features can precede a split boundary, but training labels cannot cross it. Eligibility also depends on observed future-label availability, which may exclude difficult terminal observations and is a source of selection bias.
+
+The final matched predictive comparison contains 491,423 stock-date observations on 983 dates. These are predictions on dates excluded from fitting in the original split, but the period has since been inspected and used for retrospective robustness work. It must not be described as a newly untouched holdout.
+
+\subsection{Market Descriptors}
+The market return proxy is the equal-weight mean of available historical member returns. Four binary descriptors are constructed:
+\begin{enumerate}
+\item High volatility: trailing 20-observation market volatility, annualized using 252 sessions, exceeds its 2010--2018 median of 0.120783.
+\item Bear market: the cumulative market-return index is below its 200-observation moving average.
+\item Rising rates: the lagged ten-year Treasury yield has increased over twenty market observations.
+\item High correlation: the mean member correlation with the market proxy exceeds its training median of 0.573869. Individual correlations use a 60-observation window with at least 45 observations.
+\end{enumerate}
+The last descriptor is not the mean of all pairwise stock correlations. Treasury yields use FRED's DGS10 series~\cite{fred}; each signal is matched to a strictly preceding observation date. This lag is an availability assumption, not historical release-vintage reconstruction. The fixed volatility and correlation thresholds are retained in annual experiments and predate all evaluation folds.
+
+\section{Models and Experimental Design}
+\subsection{Temporal and Cross-Asset Encoder}
+Each stock supplies a $20\times21$ feature sequence. A linear projection and learned positional embeddings map it to width 64. Two temporal Transformer layers, each with four attention heads, a 256-unit feed-forward component and dropout 0.1, encode the window. We retain the final-position representation $h_i$. Bidirectional attention is confined to the already observed window; it does not see dates after the signal.
+
+Let $r_t$ be the four market flags. An affine map produces scale and offset vectors $a_t,b_t$, and the gate computes
+\begin{equation}
+\widetilde h_i=h_i\odot[1+0.1\tanh(a_t)]+0.1b_t.
+\end{equation}
+Two cross-asset Transformer layers with the same width, head count and feed-forward dimensions then mix the stock representations on a single date. Layer normalization and a two-layer prediction head with a GELU activation produce one score per stock. Conditioning changes the representations entering attention; there is no separate regime-specific attention mask or expert model.
+
+The conventional control has the identical architecture and allocated parameter count, but its gate receives four zeros. Its gate bias can still learn a constant transformation. Consequently the main comparison isolates access to these market flags within the chosen architecture, not the general value of all forms of market information.
+
+\subsection{Objective and Optimization}
+Training combines mean squared error with a sampled pairwise logistic ranking penalty:
+\begin{align}
+\mathcal L &= \frac{1}{N_t}\sum_i(\widehat y_i-y_i)^2+0.01\mathcal L_{\mathrm{rank}},\\
+\mathcal L_{\mathrm{rank}} &= \frac{1}{|\mathcal P_t|}\sum_{(i,j)\in\mathcal P_t}
+\log[1+\exp\{-s_{ij}(\widehat y_i-\widehat y_j)\}],
+\end{align}
+where $s_{ij}=\operatorname{sign}(y_i-y_j)$. The implementation samples 4,096 pairs with replacement per date and removes tied-target pairs. A batch is one date's complete eligible cross-section.
+
+AdamW uses learning rate 0.0003 and weight decay 0.01. Gradient norms are clipped at one. Training uses all eligible dates, shuffled by date, for at most thirty epochs; patience is five epochs without improvement in mean validation rank correlation. Seeds are 17, 23 and 41. Each seed's best validation checkpoint is retained. No claim of bitwise GPU determinism is made. Ensembles average within-date percentile ranks across the three seeds on common stock-date keys.
+
+\subsection{Baselines and Ablations}
+Ridge regression uses penalty one. LightGBM uses 250 trees, learning rate 0.05, fifteen leaves and minimum child sample count 100, with seed seven. Momentum is the trailing twenty-observation return. The fitted baselines use the neural models' sequence-eligible training rows and are evaluated on the same prediction keys, but use final-date features rather than the full sequence. Their settings are fixed rather than extensively tuned, and they do not receive explicit regime inputs.
+
+Three regime-model ablations remove temporal encoding, cross-asset encoding, or the ranking penalty. Removing temporal encoding retains only the projected final observation; its technical features still summarize past prices. Disabled attention modules retain allocated parameters but do not participate in the forward pass. Effective capacity therefore differs: these ablations are not perfect capacity-matched experiments. The final experiment does not include a complete regime-by-objective factorial comparison.
+
+Annual folds evaluate 2022 through 2025 separately. For evaluation year $Y$, training runs from 2010 through $Y-2$, validation uses $Y-1$, and testing uses $Y$, with label-boundary purging. Each fold retrains the two models for all three seeds and refits the baselines. These folds are retrospective checks rather than independent replications.
+
+\section{Evaluation and Portfolio Accounting}
+\subsection{Prediction and Uncertainty}
+Daily information coefficient (IC) is the Spearman correlation between scores and forward returns within a date; reported means weight dates equally. All compared forecasts are intersected on exact stock-date keys, targets are checked for agreement, and dates with undefined correlations are removed jointly. Differences against the control are paired by date.
+
+The uncertainty analysis draws 2,000 moving-block bootstrap replicates of daily IC differences, using contiguous blocks of sixty dates, truncating concatenated blocks to the original sample length. Percentile intervals retain some dependence from overlapping targets, but block length is not sensitivity-tested. The intervals are descriptive and unadjusted for model selection, multiple comparisons or prior inspection.
+
+\subsection{Execution Rules}
+Portfolio signals are sampled at least twenty observed market sessions apart and execute at the next session's close. Long-short targets allocate $+0.5$ to the top score decile and $-0.5$ to the bottom decile, equally within each leg. A same-universe long-only benchmark assigns equal weights across all eligible names. Its market exposure differs from the long-short strategy, so it is contextual rather than a risk-matched benchmark.
+
+Positions are marked daily with drifting weights. Turnover is the sum of absolute changes from pre-trade weights to targets, including entries, exits and final liquidation. Execution-cost assumptions are zero, ten or twenty-five basis points of traded notional. Borrowing costs are 300 basis points annually on short notional, accrued using 252 sessions. Zero execution cost therefore does not mean zero total cost. Cash has zero yield and debit cash has no financing charge. Complete portfolio windows span January 4, 2022 to December 30, 2025, covering 1,001 observed sessions.
+
+The portfolio uses adjusted-close accounting units rather than literal shares. It assumes fills at those closes, without a market-impact, capacity or borrow-availability model. It uses twenty market sessions for holding lengths, while targets use twenty observed security rows. These horizons need not coincide around gaps.
+
+\subsection{Halts and Data Audit}
+Documented failure halts for SIVB, SBNY and FRC block trades even when the source reports positive volume. Nasdaq identifies the SVB halt on March 10 and the Signature halt on March 13, 2023~\cite{svbhalt,sbnyhalt}. OTC continuations begin March 28 for SVB and Signature, and May 3 for First Republic~\cite{svbotc,sbnyotc,frcotc}; First Republic's halt begins before the May 1 open~\cite{frchalt}.
+
+During each documented interval the portfolio keeps its pre-halt mark and retains the position, including borrow charges. It recognizes the recorded price change and exits at the first OTC close. Local adjusted closes on those dates are 0.4000, 0.1300 and 0.3336 for SIVB, SBNY and FRC respectively. These are dataset observations, not independently established executable quotes or final receivership recoveries. Trapped positions retained alongside new rebalance targets can raise gross exposure above one. Stale marks delay loss recognition and understate risk during the halt. Unexplained held-price gaps still block the affected simulation.
+
+All twenty-four requested seed, strategy and cost combinations completed after these rules were applied. This does not certify the underlying dataset. The audit found no duplicate price or panel keys, invalid positive-price checks, reconstructed-label disagreements, or membership violations. Sampled historical-prefix feature recomputation and normalization checks also agreed. However, the raw extract contains 68 zero-volume rows, 1,003 gaps exceeding one observed market session, and 1,329 daily moves larger than 25 percent in absolute value. Source revision, security identity, delisting coverage and exchange-calendar completeness remain unresolved. The halt policy changes portfolio accounting only, not the labels used to train existing models.
+
+\section{Results}
+\subsection{Original Evaluation Period}
+Table~\ref{tab:prediction} reports the matched ensemble comparison. Regime conditioning raises mean IC by 0.0063, with a 95 percent interval of $[-0.0236,0.0345]$. The estimate is positive but compatible with either benefit or harm. LightGBM and momentum have slightly higher mean IC than the regime ensemble. None of the listed comparisons against the control excludes zero. Fig.~\ref{fig:uncertainty} shows the uncertainty directly.
+
+\begin{table}[t]
+\caption{Matched prediction results, 2022--2025. Differences and intervals are against control.}
+\label{tab:prediction}\centering\footnotesize
+\input{tables/prediction}
+\end{table}
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{uncertainty.pdf}
+\caption{Paired mean IC differences and descriptive 95 percent block-bootstrap intervals.}
+\label{fig:uncertainty}
+\end{figure}
+
+Individual seeds vary materially (Table~\ref{tab:seeds}). The regime model ranges from negative IC to 0.0261, so reporting only its strongest seed would overstate stability. Ensemble IC is not the arithmetic mean of seed ICs because the scores are combined before computing correlation.
+\begin{table}[t]
+\caption{Original individual-seed mean rank IC.}
+\label{tab:seeds}\centering\input{tables/seeds}
+\end{table}
+
+\subsection{Ablations and Annual Robustness}
+Removing temporal attention improves point-estimate IC relative to the full regime model, whereas removing cross-asset attention or ranking reduces it (Table~\ref{tab:ablations}). Every interval includes zero. These results do not establish that the full architecture or ranking objective is necessary, nor justify selecting the best ablation after observing evaluation outcomes.
+\begin{table}[t]
+\caption{Ablation differences relative to the full regime ensemble.}
+\label{tab:ablations}\centering\footnotesize\input{tables/ablations}
+\end{table}
+
+Annual results change substantially (Table~\ref{tab:annual} and Fig.~\ref{fig:annual}). Regime conditioning improves the control's point estimate in 2022--2024 but reduces it in 2025. The 2025 difference is $-0.0095$, with an unadjusted interval of $[-0.0360,-0.0005]$. The other three annual difference intervals include zero. No model dominates across the four years. Annual results are from newly fitted fold models and should not be confused with calendar-year slices of the original fixed model.
+\begin{table}[t]
+\caption{Annual retraining: mean daily rank IC.}
+\label{tab:annual}\centering\scriptsize\input{tables/annual}
+\end{table}
+\begin{figure*}[t]
+\centering\includegraphics[width=.94\textwidth]{annual.pdf}
+\caption{Annual robustness checks. Each year uses a preceding validation year and a separately fitted training sample.}
+\label{fig:annual}
+\end{figure*}
+
+\subsection{Economic Results}
+At ten basis points per traded notional, the regime long-short ensemble loses 7.72 percent cumulatively versus 11.60 percent for the control (Table~\ref{tab:portfolio}). The regime portfolio's maximum drawdown is worse, at 18.41 percent versus 15.93 percent. Thus a smaller cumulative loss is not uniformly better risk performance. Fig.~\ref{fig:wealth} also shows the long-only benchmark's different exposure.
+\begin{table}[t]
+\caption{Portfolio results at 10 bps execution cost and 300 bps annual short borrowing. Annual returns use 252 sessions.}
+\label{tab:portfolio}\centering\footnotesize\input{tables/portfolios}
+\end{table}
+\begin{figure}[t]
+\centering\includegraphics[width=\columnwidth]{wealth.pdf}
+\caption{Saved daily wealth paths after assumed execution and borrowing costs. The equal-weight benchmark is long-only.}
+\label{fig:wealth}
+\end{figure}
+
+With zero execution cost but the same borrowing charge, the regime portfolio gains only 0.26 percent over the full period; at twenty-five basis points it loses 18.55 percent (Table~\ref{tab:costs}). This cost sensitivity prevents interpreting its small positive predictive mean as demonstrated economic alpha. The bootstrap analysis concerns IC, not a confidence interval for the portfolio return difference. Economic simulations cover the original control and regime forecasts; comparable baseline and annual-fold portfolio simulations were not performed.
+\begin{table}[t]
+\caption{Long-short cumulative return sensitivity; borrowing remains 300 bps annually.}
+\label{tab:costs}\centering\input{tables/costs}
+\end{table}
+
+\section{Limitations and Reproducibility}
+Historical membership reduces current-constituent selection bias but does not make this community dataset bias-free. Adjusted histories may be revised, positive-volume stale quotes may escape detection outside reviewed events, and unknown terminal observations may be absent. Training targets retain these source assumptions. Market descriptors are coarse binary proxies; neither continuous states nor alternative regime estimators were tested in the final comparison.
+
+Results are not factor-risk-adjusted alpha estimates. There is no industry neutrality, beta control, spread model, stock-loan recall model or verified OTC fill reconstruction. Annual comparisons overlap earlier fitting periods, and repeated inspection limits confirmatory inference. Future work should first improve security identities, terminal events and label alignment, then preregister a restricted comparison on genuinely uninspected data. Increasing model complexity alone is not supported by these findings.
+
+The repository retains the final data pipeline, sequence builder, model, matched comparisons and portfolio evaluator. Configurations record the splits, training settings and reviewed event dates. The accompanying report assets are generated solely from saved CSV results: tables, figures, portable summaries and SHA-256 input hashes. Large local datasets, predictions and checkpoints are preserved but excluded from Git. The combined notebook presents the final workflow without automatically retraining models. No new training or test-suite execution was performed while preparing this report and cleaning the repository.
+
+\section{Conclusion}
+The implemented comparison provides mixed evidence for explicit regime conditioning. Its ensemble improves the original control's mean ranking score and cumulative portfolio return, but predictive uncertainty spans zero, annual benefits reverse in 2025, and both long-short ensembles lose money under the central cost assumptions. Ablations do not establish a reliable benefit from every architectural component. The defensible conclusion is a completed exploratory experiment with negative or inconclusive alpha evidence, not a validated trading strategy.
+
+\begin{thebibliography}{00}
+\bibitem{gkx} S. Gu, B. Kelly, and D. Xiu, ``Empirical asset pricing via machine learning,'' \emph{Review of Financial Studies}, vol. 33, no. 5, pp. 2223--2273, 2020, doi: 10.1093/rfs/hhaa009.
+\bibitem{master} T. Li, Z. Liu, Y. Shen, X. Wang, H. Chen, and S. Huang, ``MASTER: Market-guided stock Transformer for stock price forecasting,'' in \emph{Proc. AAAI Conf. Artificial Intelligence}, vol. 38, no. 1, pp. 162--170, 2024, doi: 10.1609/aaai.v38i1.27767.
+\bibitem{data} Johnbrick123, ``sp500-data,'' release snapshot-2026-12, Dec. 1, 2026. [Online]. Available: \url{https://github.com/Johnbrick123/sp500-data/releases/tag/snapshot-2026-12}
+\bibitem{fred} Board of Governors of the Federal Reserve System, ``Market yield on U.S. Treasury securities at 10-year constant maturity [DGS10],'' FRED, Federal Reserve Bank of St. Louis. [Online]. Available: \url{https://fred.stlouisfed.org/series/DGS10}
+\bibitem{svbhalt} Nasdaq, ``Nasdaq halts SVB Financial Group,'' Mar. 10, 2023. [Online]. Available: \url{https://ir.nasdaq.com/news-releases/news-release-details/nasdaq-halts-svb-financial-group}
+\bibitem{sbnyhalt} Nasdaq, ``Nasdaq halts Signature Bank,'' Mar. 13, 2023. [Online]. Available: \url{https://www.nasdaq.com/press-release/nasdaq-halts-signature-bank-2023-03-13}
+\bibitem{svbotc} Options Clearing Corporation, ``SVB Financial Group---Symbol change,'' Information Memo 52179, Mar. 27, 2023. [Online]. Available: \url{https://infomemo.theocc.com/infomemos?number=52179}
+\bibitem{sbnyotc} Bloomberg, ``SVB, Signature trading resumption is lifeline for options owners,'' Mar. 28, 2023. [Online]. Available: \url{https://news.bloomberglaw.com/capital-markets/svb-signature-trading-resumption-is-lifeline-for-options-owners}
+\bibitem{frcotc} Options Clearing Corporation, ``First Republic Bank---Symbol change,'' Information Memo 52352, effective May 3, 2023. [Online]. Available: \url{https://infomemo.theocc.com/infomemos?number=52352}
+\bibitem{frchalt} Bloomberg Equity Indices, ``First Republic receivership,'' May 2023. [Online]. Available: \url{https://assets.bbhub.io/professional/sites/10/Annoucement-First-Republic-Receivership.pdf}
+\end{thebibliography}
+\end{document}

@@ -1,11 +1,12 @@
-# Libraries used by the initial market-data and feature pipeline.
+# Libraries for the final data pipeline, models, evaluation and paper figures.
 numpy>=1.24
 # Keep the compatible version already used by this Python installation.
 pandas==1.5.3
 matplotlib>=3.5
 pyarrow>=12
 PyYAML>=6
-yfinance>=0.2.40
+duckdb>=1.2,<2
 pytest>=7,<9
 scikit-learn>=1.2,<2
 lightgbm>=4,<5
+torch>=2.0,<3

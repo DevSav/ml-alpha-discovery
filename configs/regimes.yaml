@@ -1,0 +1,21 @@
+# Market descriptors for the final models.
+data_config: "configs/sp500.yaml"
+input_panel: "data/processed/sp500_equity_panel.parquet"
+regime_panel: "data/processed/sp500_regime_panel.parquet"
+raw_prices: "data/raw/sp500_prices.parquet"
+membership: "data/raw/sp500_membership_intervals.parquet"
+fred_rates: "data/raw/fred_dgs10.csv"
+daily_regimes: "data/processed/daily_market_regimes.parquet"
+threshold_report: "report/data/regime_definitions.md"
+
+fred:
+  # FRED's public CSV graph endpoint. Data is saved locally on the first run.
+  url: "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd=2008-01-01&coed=2025-12-31"
+  series: "DGS10"
+
+regimes:
+  market_volatility_window: 20
+  market_trend_window: 200
+  correlation_window: 60
+  correlation_minimum_days: 45
+  interest_rate_change_window: 20

@@ -1,0 +1,7 @@
+run,mean_rank_ic
+control_17_test_predictions,0.0072269518883672
+control_23_test_predictions,-0.0043139875271207
+control_41_test_predictions,-0.0044128090147066
+regime_17_test_predictions,0.0261054994976866
+regime_23_test_predictions,0.0045323764202563
+regime_41_test_predictions,-0.0178443915637903
