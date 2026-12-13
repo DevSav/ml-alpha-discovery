@@ -1,4 +1,0 @@
-# Extra packages used by the optional Yahoo Finance data audit.
-pandas>=1.5
-duckdb>=0.9
-yfinance>=0.2

@@ -34,3 +34,11 @@ Thumbs.db
 # Publish only the finished root-level Report.pdf. Keep its working files local.
 /report/
 /report.zip
+
+# Local development instructions, checks and optional audit utilities.
+/AGENTS.md
+/tests/
+/requirements-yahoo-audit.txt
+/scripts/audit_yahoo_prices.py
+/docs/yahoo-price-audit.md
+/.privacy-cleanup/

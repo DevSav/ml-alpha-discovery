@@ -127,8 +127,7 @@ bank-failure halts and OTC exits are handled.
 | `configs/` | Data splits, training settings and reviewed event dates |
 | `notebooks/` | One explanatory walkthrough |
 | `docs/` | Data sources and research assumptions |
-| `scripts/` | Result figures and an optional Yahoo price-consistency audit |
-| `tests/` | Feature and time-alignment checks |
+| `scripts/` | Tables and figures generated from saved research results |
 
 The project draws on Gu, Kelly and Xiu's work on machine learning in asset pricing
 and MASTER's market-guided stock forecasting. It is not a replication of either
