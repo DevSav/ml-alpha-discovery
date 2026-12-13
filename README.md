@@ -1,56 +1,79 @@
-# Regime-aware equity return research
+# Regime-Aware Cross-Asset Transformers
 
-This project compares conventional and regime-conditioned Transformers for ranking
-historical S&P 500 members by future returns. It includes matched Ridge, LightGBM
-and momentum baselines, three seeds, component ablations, annual retraining, and
-portfolio simulations with costs and documented halt handling.
+**[Read the research report (PDF)](Report.pdf)**
 
-**Finding:** regime conditioning produced mixed predictive evidence. At the central
-cost assumptions, both long-short ensembles lost money. This is an exploratory
-research result, not a validated trading strategy.
+I built this project to explore a question that interested me: can a model make
+better stock predictions if it knows what kind of market it is operating in?
+Relationships that work in a calm, rising market may behave differently when
+volatility increases, rates change, or stocks start moving together.
 
-## Read the completed project
+I compared a conventional Transformer with a version conditioned on market
+regimes, using historical S&P 500 members. I wanted to look beyond prediction
+scores, so I also included simpler baselines, repeated runs, component ablations,
+annual retraining, and portfolio simulations with trading costs.
 
-- [IEEE LaTeX report](report/main.tex): methods, results, figures, references and limitations.
-- [Report instructions](report/README.md): open in Overleaf or compile locally.
-- [Research notebook](notebooks/research_walkthrough.ipynb): one explanatory walkthrough
-  that reads saved results, with no automatic training.
+## What I found
 
-If your experiments have finished, **you do not need to train again**. Refresh the
-paper's tables and graphs only when results change:
+The regime-aware model improved some results, but the evidence was mixed. Its
+improvement in average ranking quality was not statistically conclusive, and
+both long-short portfolios lost money under the central cost assumptions.
 
-```powershell
-python scripts/build_report_assets.py
-```
+| Portfolio | Total return, 2022–2025 | Maximum drawdown |
+| --- | ---: | ---: |
+| Conventional Transformer, long–short | −11.60% | −15.93% |
+| Regime-aware Transformer, long–short | −7.72% | −18.41% |
+| Equal-weight stocks, long-only | +26.92% | −21.74% |
 
-Then run the notebook cells to display them. The checked-in `report/data`, `tables`
-and `figures` also make the paper readable without downloading the large dataset.
-The asset script requires the full local evaluation outputs.
+These simulations assume 10 basis points of execution cost per traded notional
+and 300 basis points of annual short borrowing cost. The long-only benchmark has
+different market exposure, so it is not a risk-matched comparison.
 
-## Reproduce the research
+For me, the useful outcome is understanding where the approach falls short as
+well as where it helps. I do not consider these results evidence of a profitable
+trading strategy. The [report](Report.pdf) covers the negative results, uncertainty,
+data limitations and execution assumptions in detail.
 
-Run commands from this repository's root. Each step writes its named outputs;
-training again replaces checkpoints. Existing completed runs can be left in place.
+## How it works
 
-### Step 1: Install dependencies
+The model reads twenty consecutive feature rows for each stock, uses temporal
+attention to summarize its history, then uses cross-asset attention to exchange
+information across stocks. The regime-aware version also receives four market
+descriptors: volatility, market trend, Treasury-yield direction and correlation
+with the market.
+
+The experiment uses 21 technical features, a combined regression and ranking
+objective, and three random seeds. Ridge, LightGBM and momentum provide simpler
+reference models. Training covers 2010–2018, validation covers 2019–2021, and
+the original evaluation covers 2022–2025. Because that evaluation period has
+already been inspected, the later robustness experiments are retrospective.
+
+I have kept the implementation explicit and commented so the research is easier
+to follow. The [notebook](notebooks/research_walkthrough.ipynb) walks through the
+final workflow; its charts use locally generated results. To read the findings
+without running anything, start with **[Report.pdf](Report.pdf)**.
+
+## Run the project
+
+Run these commands from the repository root. Large datasets, predictions and
+model checkpoints are not included on GitHub. A fresh clone needs the data
+preparation and training steps; an existing completed run does not.
+
+### Step 1: Install the libraries
 
 ```powershell
 python -m pip install -r requirements.txt
 ```
 
-No package installation with `pip install -e` is needed. Open the notebook in your
-existing Jupyter-compatible editor.
-
-### Step 2: Prepare the historical data and market conditions
+### Step 2: Prepare the data and market conditions
 
 ```powershell
 python src/sp500_pipeline.py --config configs/sp500.yaml
 python src/build_regimes.py --config configs/regimes.yaml
 ```
 
-Skip these when the prepared data exists. The [data guide](docs/sp500-data.md)
-describes the pinned community source and its limitations. If the FRED download
-fails, save the [Treasury-yield CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd=2008-01-01&coed=2025-12-31)
+The [data guide](docs/sp500-data.md) explains the pinned public source and its
+limitations. If the Treasury-yield download fails, save the
+[FRED CSV](https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd=2008-01-01&coed=2025-12-31)
 as `data/raw/fred_dgs10.csv`, then rerun the second command.
 
 ### Step 3: Train the final models
@@ -59,52 +82,55 @@ as `data/raw/fred_dgs10.csv`, then rerun the second command.
 python src/final_model.py
 ```
 
-This trains control and regime models using three seeds, with validation early
-stopping. Settings are in `configs/final.yaml`. PyTorch uses CUDA when available
-and CPU otherwise. Training may take a long time.
+This trains both models across three seeds, selecting checkpoints by validation
+performance. It uses CUDA when available and CPU otherwise. Settings are in
+`configs/final.yaml`. Rerunning training replaces existing checkpoints.
 
-### Step 4: Evaluate and run robustness experiments
+### Step 4: Evaluate and run the robustness experiments
 
 ```powershell
 python src/research_workflow.py --extended
 ```
 
-This scores the saved checkpoints, fits matched baselines, audits the data,
-compares predictions, simulates portfolios, and trains ablations and annual folds.
-The 2022–2025 evaluation period has already been inspected; these comparisons
-are retrospective. See the [evaluation guide](docs/research-evaluation.md).
+This audits the inputs, scores saved checkpoints, fits matched baselines, compares
+predictions, simulates portfolios, and trains ablations and annual folds. It can
+take a long time. Omit `--extended` to skip the additional model training.
+See the [evaluation guide](docs/research-evaluation.md) for individual stages.
 
-Use the base command without `--extended` to omit the extra training. Use
-`--extended-only` to start at ablations after the base workflow has finished;
-it starts those experiments again rather than resuming individual epochs.
-
-### Step 5: Review portfolios and prepare the report
-
-To rebuild only portfolios from saved predictions:
+### Step 5: Explore the results
 
 ```powershell
-python src/research_workflow.py --portfolio-only
 python scripts/build_report_assets.py
 ```
 
-Inspect `results/evaluation/portfolio_status.csv` and `backtest_failures.json`.
-Read the [security event review](docs/security-events.md) before interpreting
-wealth curves. The report uses daily execution simulations, not the older
-label-based cohort diagnostics that remain among local saved outputs.
+This creates local tables and figures from the saved evaluation outputs without
+rerunning models. Then open the [notebook](notebooks/research_walkthrough.ipynb)
+in a Jupyter-compatible editor and run its display cells. The generated `report/`
+folder stays local; GitHub contains only the finished report PDF.
 
-## Repository layout
+If only the portfolio results need rebuilding:
 
-| Folder | Purpose |
+```powershell
+python src/research_workflow.py --portfolio-only
+```
+
+Check `results/evaluation/portfolio_status.csv` and `backtest_failures.json` before
+interpreting the curves. The [event review](docs/security-events.md) explains how
+bank-failure halts and OTC exits are handled.
+
+## Find your way around
+
+| Path | Contents |
 | --- | --- |
-| `src/` | Data, features, sequences, final model, comparisons and evaluation |
-| `configs/` | Data splits, market descriptors, final training and event dates |
-| `notebooks/` | One readable walkthrough |
-| `report/` | IEEE paper, generated tables, figures and portable result summaries |
-| `docs/` | Data, evaluation and event assumptions |
-| `scripts/` | Paper assets and optional Yahoo consistency audit |
-| `tests/` | Existing feature/alignment checks; not run during this cleanup |
-| `data/`, `results/` | Preserved local datasets, predictions and checkpoints; large files excluded from Git |
+| [Report.pdf](Report.pdf) | The complete research paper |
+| `src/` | Data preparation, features, models and evaluation |
+| `configs/` | Data splits, training settings and reviewed event dates |
+| `notebooks/` | One explanatory walkthrough |
+| `docs/` | Data sources and research assumptions |
+| `scripts/` | Result figures and an optional Yahoo price-consistency audit |
+| `tests/` | Feature and time-alignment checks |
 
-The retired 20-stock pipeline and preliminary model scripts/configs/guides have
-been removed. Their local outputs were preserved as historical evidence. The
-shared sequence builder is now `src/sequences.py`; its implementation is unchanged.
+The project draws on Gu, Kelly and Xiu's work on machine learning in asset pricing
+and MASTER's market-guided stock forecasting. It is not a replication of either
+paper, and I do not claim that market conditioning itself is a new idea. Full
+references and the scope of the comparison are in the [report](Report.pdf).

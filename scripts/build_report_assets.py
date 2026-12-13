@@ -173,17 +173,19 @@ def main():
     manifest = {str(path.relative_to(ROOT)).replace('\\', '/'): hashlib.sha256(path.read_bytes()).hexdigest()
                 for path in inputs}
     (REPORT / 'data/source_hashes.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    # A self-contained upload avoids asking readers to find files in results/.
-    # Exclude compiler intermediates and any locally compiled paper PDF.
-    with ZipFile(ROOT / 'report.zip', 'w', compression=ZIP_DEFLATED) as archive:
-        for path in [REPORT / 'main.tex', REPORT / 'README.md']:
-            archive.write(path, str(path.relative_to(REPORT)))
-        for folder in ['figures', 'tables', 'data']:
-            for path in sorted((REPORT / folder).rglob('*')):
-                if path.is_file():
-                    archive.write(path, str(path.relative_to(REPORT)))
+    # LaTeX working files stay local; a fresh public clone has only Report.pdf.
+    # Generate notebook assets regardless, and package sources only if present.
+    if (REPORT / 'main.tex').exists():
+        with ZipFile(ROOT / 'report.zip', 'w', compression=ZIP_DEFLATED) as archive:
+            archive.write(REPORT / 'main.tex', 'main.tex')
+            if (REPORT / 'README.md').exists():
+                archive.write(REPORT / 'README.md', 'README.md')
+            for folder in ['figures', 'tables', 'data']:
+                for path in sorted((REPORT / folder).rglob('*')):
+                    if path.is_file():
+                        archive.write(path, str(path.relative_to(REPORT)))
+        print('Local Overleaf archive:', ROOT / 'report.zip')
     print('Saved report tables, figures and source hashes to', REPORT)
-    print('Overleaf upload:', ROOT / 'report.zip')
 
 
 if __name__ == '__main__':
